@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Собери сделку - Mini App</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 0;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            height: auto;
+            max-height: 95vh;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            margin: 20px;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px 20px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 5px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 13px;
+            opacity: 0.9;
+            font-weight: 500;
+        }
+
+        .level-selector {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e0e0e0;
+            overflow-y: auto;
+            max-height: 120px;
+            flex-shrink: 0;
+        }
+
+        .level-btn {
+            padding: 10px 12px;
+            border: 2px solid #ddd;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            color: #333;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .level-btn:hover {
+            border-color: #667eea;
+            background: #f0f4ff;
+            transform: translateY(-1px);
+        }
+
+        .level-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: #667eea;
+        }
+
+        .game-area {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .question {
+            background: #f0f4ff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+            flex-shrink: 0;
+        }
+
+        .question h2 {
+            color: #333;
+            font-size: 15px;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        .question p {
+            color: #666;
+            font-size: 12px;
+        }
+
+        .game-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .available-steps, .sequence-area {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .section-title {
+            font-weight: 600;
+            color: #333;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 5px;
+            flex-shrink: 0;
+        }
+
+        .step-card {
+            padding: 12px;
+            background: white;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            cursor: move;
+            user-select: none;
+            transition: all 0.2s ease;
+            text-align: center;
+            font-size: 12px;
+            color: #333;
+            min-height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 500;
+            flex-shrink: 0;
+        }
+
+        .step-card:hover {
+            border-color: #667eea;
+            background: #f9faff;
+            transform: translateY(-1px);
+            box-shadow: 0 3px 10px rgba(102, 126, 234, 0.15);
+        }
+
+        .step-card.dragging {
+            opacity: 0.5;
+            background: #e8f0ff;
+        }
+
+        .step-card.correct {
+            background: #d4edda;
+            border-color: #28a745;
+            color: #155724;
+        }
+
+        .sequence-slot {
+            padding: 12px;
+            background: #f9f9f9;
+            border: 2px dashed #ddd;
+            border-radius: 6px;
+            min-height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: #999;
+            font-size: 11px;
+            transition: all 0.2s ease;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .sequence-slot.drag-over {
+            border-color: #667eea;
+            background: #f0f4ff;
+        }
+
+        .sequence-slot.filled {
+            border-style: solid;
+            border-color: #667eea;
+            background: white;
+            color: #333;
+            font-size: 12px;
+        }
+
+        .step-number {
+            position: absolute;
+            top: -10px;
+            right: 8px;
+            background: #667eea;
+            color: white;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            padding: 0 20px 20px;
+            flex-shrink: 0;
+        }
+
+        button {
+            padding: 10px 24px;
+            font-size: 14px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            flex: 1;
+        }
+
+        .btn-check {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-check:active {
+            transform: scale(0.98);
+        }
+
+        .btn-reset {
+            background: #e0e0e0;
+            color: #333;
+        }
+
+        .btn-reset:active {
+            transform: scale(0.98);
+        }
+
+        .result {
+            margin-top: 0;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            display: none;
+            animation: slideIn 0.3s ease;
+        }
+
+        .result.show {
+            display: block;
+        }
+
+        .result.success {
+            background: #d4edda;
+            border: 2px solid #28a745;
+            color: #155724;
+        }
+
+        .result.error {
+            background: #f8d7da;
+            border: 2px solid #dc3545;
+            color: #721c24;
+        }
+
+        .result h3 {
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+
+        .result p {
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        .share-btn {
+            background: #667eea;
+            color: white;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            display: inline-block;
+            font-weight: 600;
+        }
+
+        .share-btn:active {
+            background: #764ba2;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .progress {
+            margin-bottom: 15px;
+            text-align: center;
+            color: #666;
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .tip {
+            background: #fff3cd;
+            border-left: 3px solid #ffc107;
+            padding: 10px;
+            margin-bottom: 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #856404;
+            flex-shrink: 0;
+        }
+
+        @media (max-width: 600px) {
+            .game-container {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+
+            .header h1 {
+                font-size: 22px;
+            }
+
+            .level-selector {
+                grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            }
+
+            .container {
+                margin: 10px;
+                border-radius: 15px;
+            }
+
+            button {
+                font-size: 12px;
+                padding: 8px 16px;
+            }
+        }
+
+        /* Стили для Telegram */
+        .tg-color-bg {
+            background-color: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+        }
+
+        .tg-color-secondary-bg {
+            background-color: var(--tg-theme-secondary-bg-color, #f5f5f5);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏠 Собери сделку</h1>
+            <p>Агентство "Недвижимость и Право"</p>
+        </div>
+
+        <div class="level-selector" id="levelSelector">
+            <button class="level-btn active" onclick="selectLevel(1)">Базовая покупка</button>
+            <button class="level-btn" onclick="selectLevel(2)">С ипотекой</button>
+            <button class="level-btn" onclick="selectLevel(3)">Военная ипотека</button>
+            <button class="level-btn" onclick="selectLevel(4)">Новостройка</button>
+            <button class="level-btn" onclick="selectLevel(5)">Обмен на две</button>
+            <button class="level-btn" onclick="selectLevel(6)">Обмен+ипотека</button>
+            <button class="level-btn" onclick="selectLevel(7)">Альтернатива</button>
+            <button class="level-btn" onclick="selectLevel(8)">Маткапитал</button>
+            <button class="level-btn" onclick="selectLevel(9)">Эскроу-счет</button>
+            <button class="level-btn" onclick="selectLevel(10)">Продажа+ипотека</button>
+        </div>
+
+        <div class="game-area">
+            <div class="tip" id="tip"></div>
+            
+            <div class="question">
+                <h2 id="question-text"></h2>
+                <p id="question-hint"></p>
+            </div>
+
+            <div class="progress">
+                <span id="progress-text">0 из 0 этапов расставлено</span>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress-fill"></div>
+                </div>
+            </div>
+
+            <div class="game-container">
+                <div class="available-steps">
+                    <div class="section-title">📋 Доступные этапы</div>
+                    <div id="available" style="display: flex; flex-direction: column; gap: 8px; overflow-y: auto;"></div>
+                </div>
+
+                <div class="sequence-area">
+                    <div class="section-title">✅ Последовательность</div>
+                    <div id="sequence" style="display: flex; flex-direction: column; gap: 8px; overflow-y: auto;"></div>
+                </div>
+            </div>
+
+            <div class="result" id="result"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn-check" onclick="checkSequence()">Проверить ✓</button>
+            <button class="btn-reset" onclick="resetGame()">Заново</button>
+        </div>
+    </div>
+
+    <script>
+        // Инициализация Telegram WebApp
+        let tg = window.Telegram?.WebApp;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+            tg.disableVerticalSwipes();
+            
+            // Применяем цветовую схему Telegram
+            document.body.style.backgroundColor = tg.initData ? 'transparent' : '#667eea';
+        }
+
+        const levels = [
+            {
+                question: "Расставьте этапы в правильном порядке стандартной покупки квартиры на вторичном рынке:",
+                hint: "7 основных этапов сделки",
+                steps: [
+                    "Поиск и выбор объекта",
+                    "Проверка юридической чистоты квартиры и документов продавца",
+                    "Подписание предварительного договора и внесение задатка",
+                    "Подготовка пакета документов для основной сделки",
+                    "Подписание основного договора купли-продажи у нотариуса",
+                    "Расчет и передача денег через банковскую ячейку или аккредитив",
+                    "Регистрация перехода права собственности в Росреестре и получение ключей"
+                ]
+            },
+            {
+                question: "Расставьте этапы в правильном порядке покупки квартиры с использованием ипотечного кредита:",
+                hint: "8 этапов ипотечной покупки",
+                steps: [
+                    "Предварительное одобрение ипотеки в банке",
+                    "Поиск квартиры, соответствующей требованиям банка",
+                    "Проверка банком юридической чистоты объекта и документов продавца",
+                    "Подписание предварительного договора с продавцом",
+                    "Оценка квартиры для банка",
+                    "Подписание основного договора купли-продажи и ипотечного договора с банком",
+                    "Регистрация перехода права собственности и залога в Росреестре",
+                    "Перечисление банком кредитных средств продавцу и расчет с ним"
+                ]
+            },
+            {
+                question: "Расставьте этапы в правильном порядке покупки квартиры с использованием средств целевой жилищной субсидии (военной ипотеки):",
+                hint: "9 этапов военной ипотеки",
+                steps: [
+                    "Подача рапорта на вступление в программу НИС и накопление на счете",
+                    "Выбор объекта недвижимости",
+                    "Получение в банке решения о выдаче ипотечного кредита (при необходимости доплаты)",
+                    "Проверка объекта недвижимости и продавца банком и участником программы",
+                    "Подписание предварительного договора купли-продажи",
+                    "Получение справки из Минобороны о размере субсидии",
+                    "Подписание основного договора купли-продажи, ипотечного договора и договора цессии",
+                    "Подача документов в Росреестр для регистрации права собственности и залога",
+                    "Перечисление средств субсидии и кредита продавцу"
+                ]
+            },
+            {
+                question: "Расставьте этапы в правильном порядке покупки квартиры на первичном рынке у застройщика по договору долевого участия (ДДУ):",
+                hint: "8 этапов покупки новостройки",
+                steps: [
+                    "Выбор застройщика и изучение его документов (разрешение на строительство, проектная декларация)",
+                    "Выбор квартиры в строящемся доме",
+                    "Подписание договора долевого участия (ДДУ)",
+                    "Регистрация ДДУ в Росреестре",
+                    "Оплата цены договора по графику (единовременно или в рассрочку)",
+                    "Подписание передаточного акта после получения застройщиком разрешения на ввод дома в эксплуатацию",
+                    "Регистрация права собственности дольщика в Росреестре",
+                    "Получение ключей и заселение"
+                ]
+            },
+            {
+                question: "Вы владелец одной квартиры и хотите приобрести две другие. Расставьте этапы сложной сделки с продажей и двумя покупками:",
+                hint: "9 этапов обмена на две квартиры",
+                steps: [
+                    "Поиск покупателей для своей квартиры и подбор двух новых квартир",
+                    "Получение одобрения ипотеки (если требуется для покупки новых квартир)",
+                    "Проверка юридической чистоты всех трех объектов",
+                    "Подписание предварительных договоров на продажу своей квартиры и покупку двух новых",
+                    "Регистрация перехода права собственности от вас к покупателю вашей квартиры",
+                    "Поступление денег от продажи вашей квартиры",
+                    "Подписание договоров купли-продажи на две новые квартиры",
+                    "Расчет с продавцами двух новых квартир",
+                    "Регистрация вашего права собственности на две новые квартиры"
+                ]
+            },
+            {
+                question: "Вы владелец квартиры и хотите обменять ее на большую, взяв ипотеку. Расставьте этапы сделки:",
+                hint: "8 этапов обмена с ипотекой",
+                steps: [
+                    "Получение одобрения ипотеки в банке с учетом средств от продажи имеющейся квартиры",
+                    "Поиск покупателя на свою квартиру и подбор новой, большей квартиры",
+                    "Проверка документов на все объекты",
+                    "Подписание предварительных договоров купли-продажи на обе сделки",
+                    "Регистрация перехода права собственности на вашу старую квартиру к новому покупателю",
+                    "Зачисление денег от продажи на ваш счет",
+                    "Подписание договора купли-продажи на новую квартиру и ипотечного договора",
+                    "Регистрация права собственности на новую квартиру и залога в Росреестре"
+                ]
+            },
+            {
+                question: "Расставьте этапы классической альтернативной сделки, где несколько цепочек покупки-продажи связаны между собой:",
+                hint: "10 этапов альтернативной сделки",
+                steps: [
+                    "Участник А находит квартиру Участника Б, Участник Б находит квартиру Участника В, Участник В находит квартиру Участника А",
+                    "Согласование всеми участниками условий и сроков единой сделки",
+                    "Проверка юридической чистоты всех квартир-участниц",
+                    "Подписание всеми участниками единого предварительного договора (альтернативы)",
+                    "Подготовка пакетов документов для всех сделок",
+                    "Одновременное подписание всеми участниками договоров купли-продажи",
+                    "Организация взаимных расчетов через банковские ячейки с условием одновременного вскрытия",
+                    "Одновременная подача документов в Росреестр на регистрацию перехода прав по всем сделкам",
+                    "Получение выписок из ЕГРН, подтверждающих смену собственников",
+                    "Вскрытие ячеек и передача денег, обмен ключами между всеми участниками"
+                ]
+            },
+            {
+                question: "Расставьте этапы покупки квартиры с использованием средств материнского (семейного) капитала:",
+                hint: "8 этапов с использованием маткапитала",
+                steps: [
+                    "Получение в Пенсионном фонде сертификата на маткапитал",
+                    "Выбор объекта недвижимости",
+                    "Проверка юридической чистоты квартиры",
+                    "Подписание предварительного договора купли-продажи",
+                    "Получение в ПФР разрешения на использование средств маткапитала",
+                    "Подписание основного договора купли-продажи с указанием условия о расчете маткапиталом",
+                    "Нотариальное обязательство о выделении долей детям",
+                    "Регистрация перехода права в Росреестре и перечисление ПФР средств продавцу"
+                ]
+            },
+            {
+                question: "Расставьте этапы покупки новостройки с расчетом через эскроу-счет:",
+                hint: "7 этапов с использованием эскроу",
+                steps: [
+                    "Выбор застройщика и объекта",
+                    "Подписание договора долевого участия (ДДУ) с условием расчета через эскроу",
+                    "Открытие эскроу-счета в банке-партнере",
+                    "Внесение денежных средств на эскроу-счет",
+                    "Получение застройщиком разрешения на ввод дома в эксплуатацию",
+                    "Подписание передаточного акта и регистрация права собственности",
+                    "Разблокировка эскроу-счета банком и перечисление денег застройщику"
+                ]
+            },
+            {
+                question: "Вы продаете квартиру, которая находится в залоге у банка. Расставьте этапы сделки по ее продаже:",
+                hint: "7 этапов продажи квартиры с ипотекой",
+                steps: [
+                    "Уведомление банка-кредитора о намерении продать залоговую квартиру",
+                    "Поиск покупателя и согласование с ним цены",
+                    "Получение от банка справки о текущей сумме задолженности (выписки из ссудного счета)",
+                    "Подписание предварительного договора, где указан порядок погашения ипотеки",
+                    "Вариант А: Покупатель вносит часть денег для закрытия ипотеки, вариант Б: Продавец использует собственные средства",
+                    "Закрытие ипотечного договора и получение от банка закладной с отметкой о погашении",
+                    "Подписание основного договора купли-продажи и регистрация перехода права в Росреестре"
+                ]
+            }
+        ];
+
+        let currentLevel = 0;
+        let sequence = [];
+        let available = [];
+
+        function selectLevel(level) {
+            currentLevel = level - 1;
+            document.querySelectorAll('.level-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.level-btn')[level - 1].classList.add('active');
+            initGame();
+        }
+
+        function initGame() {
+            sequence = [];
+            const level = levels[currentLevel];
+            document.getElementById('question-text').textContent = level.question;
+            document.getElementById('question-hint').textContent = level.hint;
+            
+            const tips = [
+                "💡 Совет: Начните с предварительных переговоров",
+                "💡 Помните: Проверка документов - один из первых этапов",
+                "💡 Подсказка: Регистрация всегда в конце",
+                "💡 Важно: Всегда нужна проверка перед подписанием"
+            ];
+            document.getElementById('tip').textContent = tips[Math.floor(Math.random() * tips.length)];
+
+            available = [...level.steps].sort(() => Math.random() - 0.5);
+            renderGame();
+        }
+
+        function renderGame() {
+            const level = levels[currentLevel];
+            const availableDiv = document.getElementById('available');
+            const sequenceDiv = document.getElementById('sequence');
+
+            availableDiv.innerHTML = '';
+            available.forEach((step, index) => {
+                const card = document.createElement('div');
+                card.className = 'step-card';
+                card.draggable = true;
+                card.textContent = step;
+                card.ondragstart = (e) => {
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', index);
+                    card.classList.add('dragging');
+                };
+                card.ondragend = () => card.classList.remove('dragging');
+                availableDiv.appendChild(card);
+            });
+
+            sequenceDiv.innerHTML = '';
+            for (let i = 0; i < level.steps.length; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'sequence-slot';
+                slot.ondragover = (e) => {
+                    e.preventDefault();
+                    slot.classList.add('drag-over');
+                };
+                slot.ondragleave = () => slot.classList.remove('drag-over');
+                slot.ondrop = (e) => {
+                    e.preventDefault();
+                    slot.classList.remove('drag-over');
+                    const fromIndex = parseInt(e.dataTransfer.getData('text/plain'));
+                    sequence[i] = available[fromIndex];
+                    available.splice(fromIndex, 1);
+                    renderGame();
+                };
+
+                if (sequence[i]) {
+                    slot.innerHTML = `<div class="step-number">${i + 1}</div>${sequence[i]}`;
+                    slot.classList.add('filled');
+                } else {
+                    slot.innerHTML = `Этап ${i + 1}`;
+                }
+                sequenceDiv.appendChild(slot);
+            }
+
+            updateProgress();
+        }
+
+        function updateProgress() {
+            const level = levels[currentLevel];
+            const filled = sequence.filter(s => s).length;
+            const total = level.steps.length;
+            document.getElementById('progress-text').textContent = `${filled} из ${total} этапов расставлено`;
+            document.getElementById('progress-fill').style.width = (filled / total * 100) + '%';
+        }
+
+        function checkSequence() {
+            const level = levels[currentLevel];
+            const resultDiv = document.getElementById('result');
+
+            if (sequence.length < level.steps.length || sequence.some(s => !s)) {
+                resultDiv.className = 'result error show';
+                resultDiv.innerHTML = `
+                    <h3>⚠️ Не все этапы расставлены!</h3>
+                    <p>Пожалуйста, расставьте все этапы сделки в правильном порядке.</p>
+                `;
+                return;
+            }
+
+            const isCorrect = sequence.every((step, index) => step === level.steps[index]);
+
+            if (isCorrect) {
+                resultDiv.className = 'result success show';
+                resultDiv.innerHTML = `
+                    <h3>🎉 Поздравляем!</h3>
+                    <p>Вы правильно собрали сделку! Только 10% людей знают правильную последовательность!</p>
+                    <p style="margin-top: 10px;">Поделитесь результатом: <strong>#сделкасправом</strong></p>
+                    <button class="share-btn" onclick="shareTelegram()">📱 Поделиться</button>
+                `;
+            } else {
+                resultDiv.className = 'result error show';
+                resultDiv.innerHTML = `
+                    <h3>❌ Ошибка в последовательности</h3>
+                    <p>Не все этапы расставлены правильно. Попробуйте еще раз!</p>
+                    <p style="margin-top: 10px; font-size: 13px;">📞 Нужно сопровождение сделки?</p>
+                    <p>Агентство "Недвижимость и Право" поможет вам на каждом этапе!</p>
+                    <button class="share-btn" onclick="contactAgency()">✉️ Связаться</button>
+                `;
+            }
+        }
+
+        function resetGame() {
+            sequence = [];
+            available = [...levels[currentLevel].steps].sort(() => Math.random() - 0.5);
+            document.getElementById('result').classList.remove('show');
+            renderGame();
+        }
+
+        function shareTelegram() {
+            const text = "🎉 Я собрал сделку за 100%! Ты сможешь? #сделкасНедвижимостьИправо https://t.me/nedvizhimostIpravo";
+            const tgShare = `https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent(text)}`;
+            
+            if (tg) {
+                tg.openLink(tgShare);
+            } else {
+                window.open(tgShare, '_blank');
+            }
+        }
+
+        function contactAgency() {
+            if (tg) {
+                tg.openLink('https://t.me/nedvizhimostIpravo');
+            } else {
+                alert('Напишите в Telegram канал Агентства "Недвижимость и Право"');
+            }
+        }
+
+        // Инициализация игры после загрузки DOM
+        document.addEventListener('DOMContentLoaded', function() {
+            initGame();
+            
+            // Уведомляем Telegram, что приложение готово
+            if (tg) {
+                tg.ready();
+            }
+        });
+    </script>
+</body>
+</html>
