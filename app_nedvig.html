@@ -752,7 +752,7 @@
         }
 
         function shareTelegram() {
-            const text = "🎉 Я собрал сделку за 100%! Ты сможешь? #сделкасНедвижимостьИправо https://t.me/nedvizhimostIpravo";
+            const text = "🎉 Я собрал сделку за 100%! Ты сможешь? #сделкасправом";
             const tgShare = `https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent(text)}`;
             
             if (tg) {
@@ -764,7 +764,7 @@
 
         function contactAgency() {
             if (tg) {
-                tg.openLink('https://t.me/nedvizhimostIpravo');
+                tg.openLink('https://t.me/realty_law');
             } else {
                 alert('Напишите в Telegram канал Агентства "Недвижимость и Право"');
             }
